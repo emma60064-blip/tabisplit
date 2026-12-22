@@ -107,27 +107,44 @@ async function showPhoto(id){let b;try{b=await idbGet(id)}catch(e){}
 const SKIP=/小計|合計|合计|総計|お会計|お買上|お預|お釣|釣銭|税|消費|対象|現金|カード|点数|個数|TEL|電話|領収|レジ|No\.|ポイント|割引|値引|TOTAL|Total|CHANGE|Cash|Tax|Subtotal/i;
 function parseItems(L){const out=[];
  for(const l of L){if(SKIP.test(l))continue;
-  const m=l.match(/^(.{2,40}?)\s*[¥￥]?\s*(\d{1,3}(?:,\d{3})+|\d{2,6})\s*(?:円|[*※軽)]*)?$/);
+  const m=l.match(/^(.{2,40}?)\s*(?:[x×]\s*\d+|\d+\s*[点個コ])?\s*[¥￥]?\s*(\d{1,3}(?:,\d{3})+|\d{2,6})\s*(?:円|[*※軽)]*)?$/);
   if(m){const nm=m[1].replace(/[\s.…・\-]+$/,''),pr=+m[2].replace(/,/g,'');if(nm.length>=2&&!/^[\d\s\/:.\-]+$/.test(nm)&&pr>=10)out.push({n:nm,o:nm,p:pr})}}
  return out.slice(0,40)}
 async function tr(t,src){try{const j=await(await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t)+'&langpair='+src+'|zh-TW')).json(),r=j.responseData&&j.responseData.translatedText;return j.responseStatus==200&&r&&!/MYMEMORY|QUERY LENGTH/i.test(r)?r:t}catch(e){return t}}
-async function translateItems(){const its=F.items||[];if(!its.length)return;
+async function translateItems(){const its=F.items||[];if(!its.length)return;let fail=0;
  for(let i=0;i<its.length;i++){const it=its[i];setOS(`翻譯品項中 ${i+1}/${its.length}…`);
   const src=(S.trip.cur==='JPY'||/[\u3040-\u30ff]/.test(it.o))?'ja':(/[a-z]/i.test(it.o)?'en':'');
-  if(src&&it.n===it.o)it.n=await tr(it.o,src)}
- OS=`已列出 ${its.length} 個品項（機器翻譯，請核對品名與價格）`;render()}
+  if(src&&it.n===it.o){it.n=await tr(it.o,src);if(it.n===it.o)fail++}}
+ OS=`已列出 ${its.length} 個品項（機器翻譯，請核對）${fail?`；其中 ${fail} 項翻譯失敗，可能是免費翻譯額度用完`:''}`;render()}
 const sumText=()=>{const t=(F.items||[]).reduce((a,i)=>a+(+i.p||0),0);return t?`品項合計 ${n(t)}${F.amount?`，與金額差 ${n((+F.amount||0)-t)}（稅或折扣）`:''}`:''};
 const chk=()=>{const e=$('isum');if(e)e.textContent=sumText()};
+async function aiReceipt(){
+ try{
+  setOS('AI 辨識中…（約 5～20 秒）');
+  const b=await createImageBitmap(PF),k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);
+  const img=c.toDataURL('image/jpeg',.85).split(',')[1];
+  const q=`這是一張收據照片（行程外幣：${S.trip.cur}）。請只回傳 JSON：{"store":"店名（原文）","total":總金額數字,"currency":"收據幣別代碼，例如 JPY 或 TWD","items":[{"o":"原文品名","n":"繁體中文品名","p":該品項金額數字}]}。items 要列出收據上「所有」品項，不可省略或合併；數量大於 1 時 p 填該行小計；折扣用負數；不要把小計、稅額、合計、找零、付款方式當成品項。`;
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(C.gm||'gemini-3.5-flash-lite')}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':C.gk},body:JSON.stringify({contents:[{parts:[{text:q},{inlineData:{mimeType:'image/jpeg',data:img}}]}],generationConfig:{responseMimeType:'application/json',temperature:0}})});
+  const j=await r.json();if(j.error)throw Error(j.error.message);
+  const d=JSON.parse(j.candidates[0].content.parts.map(x=>x.text||'').join('').replace(/```json|```/g,'').trim());
+  if(!F.title&&d.store)F.title=String(d.store).slice(0,30);
+  if(+d.total>0)F.amount=+d.total;
+  F.items=(d.items||[]).map(i=>({n:String(i.n||i.o||''),o:String(i.o||i.n||''),p:+i.p||0}));
+  if(String(d.currency).toUpperCase()==='TWD')F.cur='T';else if(String(d.currency).toUpperCase()===S.trip.cur)F.cur='F';
+  OS=`AI 已列出 ${F.items.length} 個品項，請對照收據核對品名與價格`;render();
+ }catch(e){setOS('AI 辨識失敗：'+((e&&e.message)||'未知錯誤')+'（可到「設定」檢查金鑰與模型名稱）')}
+}
 function pickPhoto(i){const f=i.files[0];if(!f)return;PF=f;photo=URL.createObjectURL(f);OS='';render()}
 const setOS=t=>{OS=t;const e=$('ocrst');if(e)e.textContent=t};
 async function ocr(){
  if(!PF)return;
+ if(C.gk)return aiReceipt();
  try{
   setOS('載入辨識程式…（第一次需下載，約數十秒）');
   if(!window.Tesseract)await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=ok;sc.onerror=()=>no(Error('無法載入，請檢查網路'));document.head.append(sc)});
   const b=await createImageBitmap(PF),k=Math.min(1,1600/Math.max(b.width,b.height)),cv=document.createElement('canvas');cv.width=b.width*k;cv.height=b.height*k;cv.getContext('2d').drawImage(b,0,0,cv.width,cv.height);
   const w=await Tesseract.createWorker(S.trip.cur==='JPY'?['jpn','eng']:['chi_tra','eng'],1,{logger:m=>{if(m.status)setOS('辨識中：'+m.status+' '+Math.round((m.progress||0)*100)+'%')}});
-  const {data}=await w.recognize(cv);await w.terminate();
+  await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});const {data}=await w.recognize(cv);await w.terminate();
   readReceipt(data.text);
  }catch(e){setOS('辨識失敗，請手動輸入（'+((e&&e.message)||'未知錯誤')+'）')}
 }
@@ -195,6 +212,7 @@ function deposit(){const v=+$('ff').value;if(!(v>0))return alert('請輸入金�
 function settings(){const t=S.trip;return `<section><h2>旅程</h2>外幣代碼<input id="cur" value="${esc(t.cur)}">匯率（1 外幣 = ? 台幣）<input id="rate" type="number" step="any" value="${t.rate}"><button class="w-full mb-1" onclick="getRate()">🔄 取得今日匯率</button><p id="rinfo" class="text-xs mb-2"></p>國外手續費 %<input id="fee" type="number" step="any" value="${t.fee}">成員（用逗號分隔）<input id="mem" value="${esc(t.members.join(','))}"><button class="main w-full" onclick="saveTrip()">儲存旅程設定</button></section>
 <section><h2>信用卡</h2>${live(S.cards).map(c=>`<p class="mb-2">${esc(c.name)} <span class="tag">${esc(c.badge)}</span> ${del('cards',c.id)}</p>`).join('')}<input id="cn" placeholder="卡片名稱"><input id="cb" placeholder="徽章簡稱"><button onclick="if($('cn').value){S.cards.push({id:uid(),t:Date.now(),name:$('cn').value,badge:$('cb').value||$('cn').value});commit()}">新增卡片</button></section>
 <section><h2>Google 試算表同步</h2><input id="url" placeholder="網頁應用程式網址 (/exec)" value="${esc(C.url)}"><input id="key" type="password" placeholder="同步密碼" value="${esc(C.key)}"><label><input id="auto" type="checkbox" class="!w-auto mr-2" ${C.auto?'checked':''}>開啟 APP 時自動同步最新資料</label><button class="main w-full my-2" onclick="connect()">儲存並同步</button></section>
+<section><h2>AI 收據辨識（選用）</h2><p class="text-xs mb-2">貼上自己的 Gemini API 金鑰，收據會改用 AI 讀取，品項更完整、翻譯更準。金鑰只存在這支手機，不會同步。</p><input id="gk" type="password" placeholder="Gemini API 金鑰（留空＝不用 AI）" value="${esc(C.gk||'')}"><input id="gm" placeholder="模型名稱" value="${esc(C.gm||'gemini-3.5-flash-lite')}"><button class="main w-full" onclick="C={...C,gk:$('gk').value.trim(),gm:$('gm').value.trim()};save();alert('已儲存')">儲存 AI 設定</button><p class="text-xs mt-2">⚠️ 使用 AI 時，收據照片會傳送到 Google 進行辨識。</p></section>
 <section><h2>字體</h2><div class="two">${Object.entries(FN).map(([k,v])=>`<button style="font-family:${v.f.replace(/"/g,'')}" class="${(C.font||'kai')===k?'on':''}" onclick="setFont('${k}')">${v.n}</button>`).join('')}</div></section>
 <section><h2>主題色彩</h2><div class="two">${Object.entries(TH).map(([k,v])=>`<button class="${(C.theme||'teal')===k?'on':''}" onclick="setTheme('${k}')">${v.n}</button>`).join('')}</div></section>
 <section><h2>APP 圖案</h2><div class="two">${Object.entries(ANL).map(([k,v])=>`<button class="${(C.animal||'dog')===k?'on':''}" onclick="setAnimal('${k}')">${v}</button>`).join('')}</div></section>
