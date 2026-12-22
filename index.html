@@ -8,13 +8,13 @@
 <meta name="apple-mobile-web-app-title" content="TabiSplit">
 <meta name="theme-color" content="#fbf6e9">
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@300;400;700&family=Yusei+Magic&family=Kiwi+Maru:wght@400;500&family=Klee+One:wght@400;600&display=swap" rel="stylesheet">
 <style type="text/tailwindcss">
-:root{--ink:#3b3a36;--teal:#2a8c82;--coral:#e8836b;--paper:#fbf6e9}
-body{font-family:'Klee One','Hannotate TC','Kaiti TC',cursive,sans-serif;color:var(--ink);background-color:var(--paper);background-image:radial-gradient(#e4dcc6 1.2px,transparent 1.2px);background-size:18px 18px;@apply max-w-md mx-auto px-3 pb-24;padding-top:env(safe-area-inset-top)}
+:root{--font:'LXGW WenKai TC','Klee One','Kaiti TC',cursive,sans-serif;--tape:rgba(242,201,76,.55);--ink:#3b3a36;--teal:#2a8c82;--coral:#e8836b;--paper:#fbf6e9}
+body{font-family:var(--font);color:var(--ink);background-color:var(--paper);@apply max-w-md mx-auto px-3 pb-24;padding-top:env(safe-area-inset-top)}
 section{@apply bg-[#fffdf6] p-4 mb-5 relative;border:2.5px solid var(--ink);border-radius:255px 18px 225px 18px/18px 225px 18px 255px;box-shadow:3px 4px 0 rgba(59,58,54,.18)}
 section:nth-of-type(odd){transform:rotate(-.4deg)}section:nth-of-type(even){transform:rotate(.4deg)}
-h2{@apply font-bold text-xl mb-3 inline-block px-3 py-1;background:rgba(242,201,76,.55);transform:rotate(-1.5deg);border-radius:3px;clip-path:polygon(0 0,100% 0,97% 50%,100% 100%,0 100%,3% 50%)}
+h2{@apply font-bold text-xl mb-3 inline-block px-3 py-1;background:var(--tape);transform:rotate(-1.5deg);border-radius:3px;clip-path:polygon(0 0,100% 0,97% 50%,100% 100%,0 100%,3% 50%)}
 input,select{@apply w-full min-w-0 p-3 mb-2 bg-white text-base;border:2px dashed #8a8575;border-radius:14px 6px 12px 8px;font-family:inherit}
 input:focus,select:focus{outline:none;border:2px solid var(--teal)}
 button{@apply px-3 py-3 bg-white;font-family:inherit;border:2.5px solid var(--ink);border-radius:12px 5px 14px 6px;box-shadow:2px 3px 0 rgba(59,58,54,.25);color:var(--ink);transition:transform .08s}
@@ -26,18 +26,20 @@ nav button{font-size:.78rem;padding:.6rem 0;line-height:1.3}
 .dash{border-top:2px dashed #b9b29c}
 </style></head><body>
 <header class="flex items-center gap-3 py-3"><span id="logo"></span>
-<div class="flex-1"><h1 class="text-2xl font-bold" style="color:#2a8c82">TabiSplit 旅帳</h1><p class="text-xs">✈️ 一起出發，輕鬆分帳 ✎</p></div><span id="dot" class="text-sm"></span></header>
+<div class="flex-1"><h1 class="text-2xl font-bold" style="color:var(--teal)">TabiSplit 旅帳</h1><p class="text-xs">✈️ 一起出發，輕鬆分帳 ✎</p></div><span id="dot" class="text-sm"></span></header>
 <main id="app"></main>
 <nav class="fixed bottom-0 inset-x-0 max-w-md mx-auto grid grid-cols-5 gap-1 p-2 bg-[#fffdf6] dash" style="padding-bottom:calc(.5rem + env(safe-area-inset-bottom))" id="nav"></nav>
 <script>
 const $=id=>document.getElementById(id), uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const M={home:'💳 國內刷卡',abroad:'🌏 國外刷卡',fund:'💧 公積金',cash:'💵 台幣現金'};
+const FLAG={JPY:'🇯🇵',KRW:'🇰🇷',USD:'🇺🇸',EUR:'🇪🇺',GBP:'🇬🇧',THB:'🇹🇭',CNY:'🇨🇳',HKD:'🇭🇰',SGD:'🇸🇬',MYR:'🇲🇾',VND:'🇻🇳',AUD:'🇦🇺'};
+const M={home:'💳 國內刷卡',abroad:'🌏 國外刷卡',get fund(){return (FLAG[S.trip.cur]||'💴')+' 公積金'},cash:'🇹🇼 台幣現金'};
 const fresh=()=>({trip:{t:0,cur:'JPY',rate:0.21,fee:1.5,members:['我','旅伴']},
 cards:[['cube','國泰 CUBE 卡','CUBE'],['hsbc','匯豐現金回饋卡','匯豐'],['ubear','玉山 U Bear 卡','U Bear']].map(([id,name,badge])=>({id,name,badge,t:0})),expenses:[],funds:[]});
 let S=fresh(), C={url:'',key:'',auto:true,animal:'dog'}, tab='add', F={cur:'F',method:'abroad'}, state='', busy=false, again=false, lastErr='', photo='';
 try{S=JSON.parse(localStorage.tabi_data)||S}catch(e){}
 try{C=JSON.parse(localStorage.tabi_cfg)||C}catch(e){}
+let LD='';const today=()=>new Date().toLocaleDateString('sv');
 const save=()=>{try{localStorage.tabi_data=JSON.stringify(S);localStorage.tabi_cfg=JSON.stringify(C)}catch(e){alert('手機儲存失敗')}};
 const live=a=>a.filter(x=>!x.del);
 const n=v=>Math.round(v).toLocaleString();
@@ -82,10 +84,10 @@ function add(){
  return `<section><h2>${F.editId?'✏️ 編輯中':'記一筆'}</h2>${F.editId?'<button class="w-full mb-2" onclick="F={cur:\'F\',method:\'abroad\'};render()">取消編輯</button>':''}
 <label class="block mb-2">📷 拍收據對照輸入<input type="file" accept="image/*" capture="environment" onchange="if(this.files[0]){photo=URL.createObjectURL(this.files[0]);render()}"></label>
 ${photo?`<img src="${photo}" class="max-h-64 mx-auto mb-2" alt="收據">`:''}
-${inp('title','商店或項目')}
+<label class="block">日期<input type="date" value="${esc(F.date||today())}" onchange="F.date=this.value"></label>${inp('title','商店或項目')}
 <select onchange="F.cat=this.value">${opts(['餐飲','交通','購物','住宿','門票','其他'].map(x=>[x,x]),F.cat)}</select>
-<div class="two">${btns('cur',{F:'外幣 '+esc(S.trip.cur),T:'台幣 TWD'})}</div>
-${inp('amount','金額','type="number" inputmode="decimal" min="0"')}<p id="pv" class="mb-3 text-teal-800"></p>
+<div class="two">${btns('cur',{F:(FLAG[S.trip.cur]||'💱')+' 外幣 '+esc(S.trip.cur),T:'🇹🇼 台幣 TWD'})}</div>
+${inp('amount','金額','type="number" inputmode="decimal" min="0"')}<p id="pv" class="mb-3" style="color:var(--teal)"></p>
 <div class="two">${btns('method',M)}</div>
 ${F.method!=='fund'?`誰先付款<select onchange="F.payer=this.value">${opts(p.map(x=>[x,x]),F.payer)}</select>`:''}
 ${['home','abroad'].includes(F.method)?`信用卡<select onchange="F.card=this.value">${opts(cards.map(c=>[c.id,c.name]),F.card)}</select>`:''}
@@ -98,20 +100,25 @@ function addExpense(){
  if(!parts.length)return alert('請至少選一位分攤的人');
  if(['home','abroad'].includes(F.method)&&!card)return alert('請先新增信用卡');
  if(fund&&c.amountForeign>balance()&&!confirm('公積金餘額不足，仍要記錄嗎？'))return;
- const old=S.expenses.find(x=>x.id===F.editId),rec={id:old?old.id:uid(),t:Date.now(),date:old?old.date:new Date().toLocaleDateString('sv'),title:F.title||'未命名',cat:F.cat||'餐飲',...c,rate:rt(),method:F.method,badge:card?card.badge:'',card:card?card.name:'',fee:F.method==='abroad'?fp():0,payer:fund?'':F.payer,parts};
+ const old=S.expenses.find(x=>x.id===F.editId),rec={id:old?old.id:uid(),t:Date.now(),date:F.date||today(),title:F.title||'未命名',cat:F.cat||'餐飲',...c,rate:rt(),method:F.method,badge:card?card.badge:'',card:card?card.name:'',fee:F.method==='abroad'?fp():0,payer:fund?'':F.payer,parts};
  old?Object.assign(old,rec):S.expenses.push(rec);
- F={cur:F.cur,method:F.method,payer:F.payer,card:F.card,cat:F.cat};photo='';tab='list';commit()
+ F={cur:F.cur,method:F.method,payer:F.payer,card:F.card,cat:F.cat,date:F.date};photo='';tab='list';commit()
 }
 const balance=()=>live(S.funds).reduce((s,f)=>s+f.foreign,0)-live(S.expenses).filter(e=>e.method==='fund').reduce((s,e)=>s+e.amountForeign,0);
 function editExpense(id){const e=S.expenses.find(x=>x.id===id);
- F={editId:id,title:e.title,cat:e.cat,cur:e.inputCurrency==='TWD'?'T':'F',amount:e.inputAmount??e.amountForeign,method:e.method,payer:e.payer||S.trip.members[0],card:(S.cards.find(c=>c.name===e.card)||{}).id,skip:e.parts.length?S.trip.members.filter(m=>!e.parts.includes(m)):[],rate:e.rate,feeP:e.method==='abroad'?e.fee:undefined};
+ F={editId:id,date:e.date,title:e.title,cat:e.cat,cur:e.inputCurrency==='TWD'?'T':'F',amount:e.inputAmount??e.amountForeign,method:e.method,payer:e.payer||S.trip.members[0],card:(S.cards.find(c=>c.name===e.card)||{}).id,skip:e.parts.length?S.trip.members.filter(m=>!e.parts.includes(m)):[],rate:e.rate,feeP:e.method==='abroad'?e.fee:undefined};
  tab='add';render();scrollTo(0,0)}
 function removeItem(k,id){if(!confirm('確定刪除？'))return;Object.assign(S[k].find(x=>x.id===id),{del:true,t:Date.now()});commit()}
 const del=(k,id)=>`<button class="!py-1 text-xs" onclick="removeItem('${k}','${esc(id)}')">刪除</button>`;
-function list(){return `<section><h2>明細</h2><button class="w-full mb-2" onclick="csv()">匯出 CSV</button>${live(S.expenses).sort((a,b)=>b.t-a.t).map(e=>{const tw=e.inputCurrency!=null&&e.inputCurrency==='TWD';return `<div class="dash py-2 flex justify-between gap-2"><div><b>${esc(e.title)}</b><br><span class="tag">${esc(e.badge||M[e.method])}</span> ${e.method==='abroad'?`<span class="tag">國外刷卡 +${+e.fee}%</span>`:''}<br><small>${esc(e.date)} ${esc(e.payer)}</small></div><div class="text-right"><b class="text-lg">${money(e.inputAmount??e.amountForeign,tw)}</b><br><small>${tw?money(e.amountForeign)+(e.fee?'<br>含費 '+money(e.amountTwd,1):''):money(e.amountTwd,1)}</small><br><button class="!py-1 text-xs mr-1" onclick="editExpense('${esc(e.id)}')">編輯</button>${del('expenses',e.id)}</div></div>`}).join('')||'還沒有紀錄，到「記帳」新增第一筆。'}</section>`}
+function list(){
+ const all=live(S.expenses).sort((a,b)=>b.date.localeCompare(a.date)||b.t-a.t),days=[...new Set(all.map(e=>e.date))];
+ if(!days.includes(LD))LD='';
+ const shown=LD?all.filter(e=>e.date===LD):all;let prev='';
+ const head=d=>{const l=all.filter(e=>e.date===d);return `<div class="font-bold mt-3">📅 ${esc(d)}　<small>當日 ${money(l.reduce((t,e)=>t+e.amountTwd,0),1)} / ${money(l.reduce((t,e)=>t+e.amountForeign,0))}</small></div>`};
+ return `<section><h2>明細</h2><select onchange="LD=this.value;render()"><option value="">全部日期</option>${days.map(d=>`<option value="${esc(d)}" ${d===LD?'selected':''}>${esc(d)}</option>`).join('')}</select><button class="w-full mb-2" onclick="csv()">匯出 CSV</button>${shown.map(e=>{const hd=e.date!==prev?(prev=e.date,head(e.date)):'';const tw=e.inputCurrency!=null&&e.inputCurrency==='TWD';return hd+`<div class="dash py-2 flex justify-between gap-2"><div><b>${esc(e.title)}</b><br><span class="tag">${esc(e.badge||M[e.method])}</span> ${e.method==='abroad'?`<span class="tag">國外刷卡 +${+e.fee}%</span>`:''}<br><small>${esc(e.date)} ${esc(e.payer)}</small></div><div class="text-right"><b class="text-lg">${money(e.inputAmount??e.amountForeign,tw)}</b><br><small>${tw?money(e.amountForeign)+(e.fee?'<br>含費 '+money(e.amountTwd,1):''):money(e.amountTwd,1)}</small><br><button class="!py-1 text-xs mr-1" onclick="editExpense('${esc(e.id)}')">編輯</button>${del('expenses',e.id)}</div></div>`}).join('')||'還沒有紀錄，到「記帳」新增第一筆。'}</section>`}
 function overview(){
  const ex=live(S.expenses),mem=S.trip.members,cur=S.trip.cur,sm=(a,f)=>a.reduce((t,e)=>t+f(e),0);
- const row=(l,tw,fo,bar)=>`<div class="dash py-2"><div class="flex justify-between gap-2"><span>${esc(l)}</span><span class="text-right"><b>${money(tw,1)}</b><br><small>${money(fo)}</small></span></div>${bar!=null?`<div class="h-2 rounded mt-1" style="width:${bar}%;background:#2a8c82"></div>`:''}</div>`;
+ const row=(l,tw,fo,bar)=>`<div class="dash py-2"><div class="flex justify-between gap-2"><span>${esc(l)}</span><span class="text-right"><b>${money(tw,1)}</b><br><small>${money(fo)}</small></span></div>${bar!=null?`<div class="h-2 rounded mt-1" style="width:${bar}%;background:var(--teal)"></div>`:''}</div>`;
  const tt=sm(ex,e=>e.amountTwd),tf=sm(ex,e=>e.amountForeign);
  const cats={};ex.forEach(e=>{const c=cats[e.cat]=cats[e.cat]||[0,0];c[0]+=e.amountTwd;c[1]+=e.amountForeign});
  const fx=ex.filter(e=>e.method==='fund');
@@ -126,15 +133,17 @@ function sum(){
  const fd=live(S.funds),dF=fd.reduce((t,f)=>t+f.foreign,0),dT=fd.reduce((t,f)=>t+f.twd,0),cost=dF?dT/dF:0;
  if(cost)ex.filter(e=>e.method==='fund').forEach(e=>{const v=e.amountForeign*cost,sh=e.parts.length?e.parts:S.trip.members;fd.forEach(f=>add(f.payer,v*f.foreign/dF));sh.forEach(m=>add(m,-v/sh.length))});
  const who=s=>Object.entries(b).map(([p,v])=>[p,v*s]).filter(x=>x[1]>.5),debt=who(-1),cred=who(1),pay=[];
- let i=0,j=0;while(debt[i]&&cred[j]){const v=Math.min(debt[i][1],cred[j][1]);pay.push(`${esc(debt[i][0])} 付給 ${esc(cred[j][0])} <b>${money(v,1)}</b>`);if((debt[i][1]-=v)<.5)i++;if((cred[j][1]-=v)<.5)j++}
+ let i=0,j=0;while(debt[i]&&cred[j]){const v=Math.min(debt[i][1],cred[j][1]);pay.push(`<b>${esc(debt[i][0])}</b> 付給 <b>${esc(cred[j][0])}</b> <b>${money(v,1)}</b>`);if((debt[i][1]-=v)<.5)i++;if((cred[j][1]-=v)<.5)j++}
  const total=ex.reduce((s,e)=>s+e.amountTwd,0),cat={};ex.forEach(e=>cat[e.cat]=(cat[e.cat]||0)+e.amountTwd);
- return `<section><h2>總支出 ${money(total,1)}</h2>${Object.entries(cat).map(([k,v])=>`<div>${esc(k)} ${Math.round(v/total*100)}%<div class="h-2 bg-teal-600 rounded mb-2" style="width:${v/total*100}%"></div></div>`).join('')}</section>
+ return `<section><h2>總支出 ${money(total,1)}</h2>${Object.entries(cat).map(([k,v])=>`<div>${esc(k)} ${Math.round(v/total*100)}%<div class="h-2 rounded mb-2" style="background:var(--teal);width:${v/total*100}%"></div></div>`).join('')}</section>
 <section><h2>結算</h2>${pay.map(x=>`<p>${x}</p>`).join('')||'目前不用互相付款'}</section>
-<section><h2>公積金餘額 ${money(balance())}</h2><p class="text-sm mb-2">已存入 ${money(dF)}、已花 ${money(dF-balance())}。結算只計算<b>已花掉</b>的部分；剩餘約 ${money(balance()*cost,1)} 最後再處理。</p>誰存入<select id="fp">${opts(S.trip.members.map(x=>[x,x]))}</select><input id="ff" type="number" placeholder="存入外幣金額"><input id="ft" type="number" placeholder="實際台幣成本（可留空）"><button class="main w-full" onclick="deposit()">存入公積金</button>${live(S.funds).map(f=>`<p class="mt-2">${esc(f.payer)} ${money(f.foreign)}（${money(f.twd,1)}） ${del('funds',f.id)}</p>`).join('')}</section>`}
+<section><h2>${FLAG[S.trip.cur]||'💴'} 公積金餘額 ${money(balance())}</h2><p class="text-sm mb-2">已存入 ${money(dF)}、已花 ${money(dF-balance())}。結算只計算<b>已花掉</b>的部分；剩餘約 ${money(balance()*cost,1)} 最後再處理。</p>誰存入<select id="fp">${opts(S.trip.members.map(x=>[x,x]))}</select><input id="ff" type="number" placeholder="存入外幣金額"><input id="ft" type="number" placeholder="實際台幣成本（可留空）"><button class="main w-full" onclick="deposit()">存入公積金</button>${live(S.funds).map(f=>`<p class="mt-2"><b>${esc(f.payer)}</b> ${money(f.foreign)}（${money(f.twd,1)}） ${del('funds',f.id)}</p>`).join('')}</section>`}
 function deposit(){const v=+$('ff').value;if(!(v>0))return alert('請輸入金額');S.funds.push({id:uid(),t:Date.now(),payer:$('fp').value,foreign:v,twd:+$('ft').value||v*S.trip.rate,parts:[...S.trip.members]});commit()}
 function settings(){const t=S.trip;return `<section><h2>旅程</h2>外幣代碼<input id="cur" value="${esc(t.cur)}">匯率（1 外幣 = ? 台幣）<input id="rate" type="number" step="any" value="${t.rate}"><button class="w-full mb-1" onclick="getRate()">🔄 取得今日匯率</button><p id="rinfo" class="text-xs mb-2"></p>國外手續費 %<input id="fee" type="number" step="any" value="${t.fee}">成員（用逗號分隔）<input id="mem" value="${esc(t.members.join(','))}"><button class="main w-full" onclick="saveTrip()">儲存旅程設定</button></section>
 <section><h2>信用卡</h2>${live(S.cards).map(c=>`<p class="mb-2">${esc(c.name)} <span class="tag">${esc(c.badge)}</span> ${del('cards',c.id)}</p>`).join('')}<input id="cn" placeholder="卡片名稱"><input id="cb" placeholder="徽章簡稱"><button onclick="if($('cn').value){S.cards.push({id:uid(),t:Date.now(),name:$('cn').value,badge:$('cb').value||$('cn').value});commit()}">新增卡片</button></section>
 <section><h2>Google 試算表同步</h2><input id="url" placeholder="網頁應用程式網址 (/exec)" value="${esc(C.url)}"><input id="key" type="password" placeholder="同步密碼" value="${esc(C.key)}"><label><input id="auto" type="checkbox" class="!w-auto mr-2" ${C.auto?'checked':''}>開啟 APP 時自動同步最新資料</label><button class="main w-full my-2" onclick="connect()">儲存並同步</button></section>
+<section><h2>字體</h2><div class="two">${Object.entries(FN).map(([k,v])=>`<button style="font-family:${v.f.replace(/"/g,'')}" class="${(C.font||'kai')===k?'on':''}" onclick="setFont('${k}')">${v.n}</button>`).join('')}</div></section>
+<section><h2>主題色彩</h2><div class="two">${Object.entries(TH).map(([k,v])=>`<button class="${(C.theme||'teal')===k?'on':''}" onclick="setTheme('${k}')">${v.n}</button>`).join('')}</div></section>
 <section><h2>APP 圖案</h2><div class="two">${Object.entries(ANL).map(([k,v])=>`<button class="${(C.animal||'dog')===k?'on':''}" onclick="setAnimal('${k}')">${v}</button>`).join('')}</div></section>
 <section><details><summary>📱 安裝到手機桌面教學</summary><p class="mt-2">iOS：用 Safari 開啟，點「分享 → 加入主畫面」。</p><p>Android：用 Chrome 開啟，點「選單 → 安裝應用程式／加到主畫面」。</p></details></section>`}
 async function getRate(){
@@ -159,12 +168,20 @@ function csv(){const rows=[['日期','項目','分類','外幣','外幣金額','
 const T={add:['✏️ 記帳',add],list:['📒 明細',list],ov:['📊 總覽',overview],sum:['🧮 結算',sum],set:['⚙️ 設定',settings]};
 function render(){$('app').innerHTML=T[tab][1]();$('nav').innerHTML=Object.entries(T).map(([k,v])=>`<button class="${k===tab?'on':''}" onclick="tab='${k}';render()">${v[0]}</button>`).join('');if(tab==='add')preview();status(state)}
 const AN={
+shiba:`<path d="M15 26L17 7l13 10zM49 26L47 7 34 17z" fill="#e0a060"/><ellipse cx="32" cy="36" rx="19" ry="16" fill="#e0a060"/><ellipse cx="32" cy="43" rx="12" ry="8.5" fill="#fffdf6" stroke="none"/><circle cx="25" cy="27" r="1.8" fill="#fffdf6" stroke="none"/><circle cx="39" cy="27" r="1.8" fill="#fffdf6" stroke="none"/><circle cx="25" cy="33" r="2" fill="#3b3a36"/><circle cx="39" cy="33" r="2" fill="#3b3a36"/><ellipse cx="32" cy="38" rx="3" ry="2.2" fill="#3b3a36"/><path d="M32 40v2.5M28.5 44c2 2 5 2 7 0" fill="none"/>`,
+fox:`<path d="M13 30L17 5l15 14zM51 30L47 5 32 19z" fill="#e8833a"/><ellipse cx="32" cy="36" rx="20" ry="15" fill="#e8833a"/><path d="M14 40c6 10 30 10 36 0-3 10-10 13-18 13s-15-3-18-13z" fill="#fffdf6" stroke="none"/><circle cx="25" cy="33" r="2" fill="#3b3a36"/><circle cx="39" cy="33" r="2" fill="#3b3a36"/><ellipse cx="32" cy="38" rx="3" ry="2.2" fill="#3b3a36"/><path d="M32 40v2.5M28.5 44c2 2 5 2 7 0" fill="none"/>`,
+penguin:`<ellipse cx="32" cy="34" rx="20" ry="21" fill="#4a5568"/><ellipse cx="32" cy="40" rx="13" ry="14" fill="#fffdf6" stroke="none"/><circle cx="25" cy="29" r="3" fill="#fffdf6" stroke="none"/><circle cx="39" cy="29" r="3" fill="#fffdf6" stroke="none"/><circle cx="25" cy="29" r="1.6" fill="#3b3a36"/><circle cx="39" cy="29" r="1.6" fill="#3b3a36"/><path d="M28 35h8l-4 6z" fill="#f2a33a"/>`,
 dog:`<path d="M15 20C5 22 5 42 12 46c6 1 9-7 8-15z" fill="#b98a63"/><path d="M49 20c10 2 10 22 3 26-6 1-9-7-8-15z" fill="#b98a63"/><ellipse cx="32" cy="34" rx="18" ry="16"/><circle cx="25" cy="33" r="2" fill="#3b3a36"/><circle cx="39" cy="33" r="2" fill="#3b3a36"/><ellipse cx="32" cy="38" rx="3" ry="2.2" fill="#3b3a36"/><path d="M32 40v2.5M28.5 44c2 2 5 2 7 0" fill="none"/>`,
 cat:`<path d="M15 26L16 6l15 11zM49 26L48 6 33 17z" fill="#f4c27a"/><ellipse cx="32" cy="36" rx="19" ry="16" fill="#f4c27a"/><circle cx="25" cy="33" r="2" fill="#3b3a36"/><circle cx="39" cy="33" r="2" fill="#3b3a36"/><ellipse cx="32" cy="38" rx="3" ry="2.2" fill="#3b3a36"/><path d="M32 40v2.5M28.5 44c2 2 5 2 7 0" fill="none"/><path d="M14 36l-8-2M14 40l-8 2M50 36l8-2M50 40l8 2" fill="none"/>`,
 bunny:`<ellipse cx="23" cy="15" rx="6" ry="14"/><ellipse cx="41" cy="15" rx="6" ry="14"/><ellipse cx="23" cy="16" rx="2.5" ry="9" fill="#f4b8b0" stroke="none"/><ellipse cx="41" cy="16" rx="2.5" ry="9" fill="#f4b8b0" stroke="none"/><ellipse cx="32" cy="38" rx="18" ry="15"/><circle cx="25" cy="33" r="2" fill="#3b3a36"/><circle cx="39" cy="33" r="2" fill="#3b3a36"/><ellipse cx="32" cy="38" rx="3" ry="2.2" fill="#3b3a36"/><path d="M32 40v2.5M28.5 44c2 2 5 2 7 0" fill="none"/>`,
 bear:`<circle cx="16" cy="21" r="8" fill="#b98a63"/><circle cx="48" cy="21" r="8" fill="#b98a63"/><circle cx="32" cy="35" r="19" fill="#b98a63"/><ellipse cx="32" cy="41" rx="9" ry="7" fill="#fffdf6"/><circle cx="25" cy="33" r="2" fill="#3b3a36"/><circle cx="39" cy="33" r="2" fill="#3b3a36"/><ellipse cx="32" cy="38" rx="3" ry="2.2" fill="#3b3a36"/><path d="M32 40v2.5M28.5 44c2 2 5 2 7 0" fill="none"/>`};
-const ANL={dog:'🐶 小狗',cat:'🐱 貓咪',bunny:'🐰 兔兔',bear:'🐻 小熊'};
-const animalSvg=(a,sz,bg)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${sz}" height="${sz}" viewBox="0 0 64 64">${bg?'<rect width="64" height="64" fill="#2a8c82"/>':''}<g ${bg?'transform="translate(7 7) scale(.78)"':''} fill="#fffdf6" stroke="#3b3a36" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${AN[a]||AN.dog}<path d="M20 50c8 5 16 5 24 0l2 6c-9 5-19 5-28 0z" fill="#e8836b"/></g></svg>`;
+const TH={teal:{n:'🌊 青綠',c:'#2a8c82',p:'#fbf6e9',t:'rgba(242,201,76,.55)'},pink:{n:'🌸 粉色',c:'#d9668f',p:'#fff3f5',t:'rgba(255,196,214,.75)'},orange:{n:'🍊 橘色',c:'#e07a1f',p:'#fff6ea',t:'rgba(255,214,150,.75)'},blue:{n:'💧 藍色',c:'#3b82c4',p:'#f1f7fc',t:'rgba(186,218,250,.75)'}};
+const FN={kai:{n:'✒️ 楷體手寫',f:"'LXGW WenKai TC','Klee One','Kaiti TC',cursive,sans-serif"},marker:{n:'🖍️ 馬克筆手寫',f:"'Yusei Magic','LXGW WenKai TC',cursive,sans-serif"},round:{n:'🍡 圓潤可愛',f:"'Kiwi Maru','LXGW WenKai TC',sans-serif"}};
+function setFont(k){C.font=k;save();applyTheme();render()}
+function applyTheme(){const t=TH[C.theme]||TH.teal,r=document.documentElement.style;r.setProperty('--teal',t.c);r.setProperty('--paper',t.p);r.setProperty('--tape',t.t);r.setProperty('--font',(FN[C.font]||FN.kai).f);document.querySelector('meta[name=theme-color]').content=t.p}
+function setTheme(k){C.theme=k;save();applyTheme();pwa();render()}
+const ANL={dog:'🐶 小狗',cat:'🐱 貓咪',bunny:'🐰 兔兔',bear:'🐻 小熊',shiba:'🐕 柴犬',fox:'🦊 狐狸',penguin:'🐧 企鵝'};
+const animalSvg=(a,sz,bg)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${sz}" height="${sz}" viewBox="0 0 64 64">${bg?`<rect width="64" height="64" fill="${(TH[C.theme]||TH.teal).c}"/>`:''}<g ${bg?'transform="translate(7 7) scale(.78)"':''} fill="#fffdf6" stroke="#3b3a36" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${AN[a]||AN.dog}<path d="M20 50c8 5 16 5 24 0l2 6c-9 5-19 5-28 0z" fill="#e8836b"/></g></svg>`;
 const setLogo=()=>$('logo').innerHTML=animalSvg(C.animal,62);
 function setAnimal(a){C.animal=a;save();setLogo();pwa();render();alert('已更換！主畫面的圖示要先刪除再重新「加到主畫面」才會改變。')}
 function pwa(){
@@ -175,9 +192,9 @@ function pwa(){
   const link=(rel,href)=>document.head.append(Object.assign(document.createElement('link'),{rel,href}));
   link('apple-touch-icon',icon(180));
   const url=location.href.split('#')[0];
-  link('manifest','data:application/manifest+json,'+encodeURIComponent(JSON.stringify({name:'TabiSplit',short_name:'TabiSplit',start_url:url,scope:new URL('./',url).href,display:'standalone',background_color:'#f7f3ea',theme_color:'#0f766e',icons:[192,512].map(s=>({src:icon(s),sizes:s+'x'+s,type:'image/png'}))})));
+  link('manifest','data:application/manifest+json,'+encodeURIComponent(JSON.stringify({name:'TabiSplit',short_name:'TabiSplit',start_url:url,scope:new URL('./',url).href,display:'standalone',background_color:'#f7f3ea',theme_color:(TH[C.theme]||TH.teal).c,icons:[192,512].map(s=>({src:icon(s),sizes:s+'x'+s,type:'image/png'}))})));
  };img.src='data:image/svg+xml,'+encodeURIComponent(svg);
 }
-setLogo();render();pwa();if(C.auto)pullFromCloud();
+applyTheme();setLogo();render();pwa();if(C.auto)pullFromCloud();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&C.auto)syncToCloud()});
 </script></body></html>
