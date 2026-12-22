@@ -22,20 +22,20 @@ button:active{transform:translate(2px,3px);box-shadow:none}
 .on,.main{background:var(--teal);color:#fff}
 .two{@apply grid grid-cols-2 gap-2 mb-2}
 .tag{@apply text-xs px-2;background:#fde7c8;border:1.5px solid var(--ink);border-radius:8px 3px 8px 3px}
-nav button{font-size:.95rem;padding:.6rem .2rem}
+nav button{font-size:.78rem;padding:.6rem 0;line-height:1.3}
 .dash{border-top:2px dashed #b9b29c}
 </style></head><body>
-<header class="flex items-center gap-3 py-3"><svg width="62" height="62" viewBox="0 0 64 64" fill="#fffdf6" stroke="#3b3a36" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-label="小狗"><path d="M15 20C5 22 5 42 12 46c6 1 9-7 8-15z" fill="#b98a63"/><path d="M49 20c10 2 10 22 3 26-6 1-9-7-8-15z" fill="#b98a63"/><ellipse cx="32" cy="32" rx="18" ry="16"/><circle cx="25" cy="29" r="2" fill="#3b3a36"/><circle cx="39" cy="29" r="2" fill="#3b3a36"/><ellipse cx="32" cy="35" rx="3.5" ry="2.5" fill="#3b3a36"/><path d="M32 38v3M28 42c2 2 6 2 8 0" fill="none"/><path d="M20 50c8 5 16 5 24 0l2 6c-9 5-19 5-28 0z" fill="#2a8c82"/></svg>
+<header class="flex items-center gap-3 py-3"><span id="logo"></span>
 <div class="flex-1"><h1 class="text-2xl font-bold" style="color:#2a8c82">TabiSplit 旅帳</h1><p class="text-xs">✈️ 一起出發，輕鬆分帳 ✎</p></div><span id="dot" class="text-sm"></span></header>
 <main id="app"></main>
-<nav class="fixed bottom-0 inset-x-0 max-w-md mx-auto grid grid-cols-4 gap-2 p-2 bg-[#fffdf6] dash" style="padding-bottom:calc(.5rem + env(safe-area-inset-bottom))" id="nav"></nav>
+<nav class="fixed bottom-0 inset-x-0 max-w-md mx-auto grid grid-cols-5 gap-1 p-2 bg-[#fffdf6] dash" style="padding-bottom:calc(.5rem + env(safe-area-inset-bottom))" id="nav"></nav>
 <script>
 const $=id=>document.getElementById(id), uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const M={home:'💳 國內刷卡',abroad:'🌏 國外刷卡',fund:'💧 公積金',cash:'💵 台幣現金'};
 const fresh=()=>({trip:{t:0,cur:'JPY',rate:0.21,fee:1.5,members:['我','旅伴']},
 cards:[['cube','國泰 CUBE 卡','CUBE'],['hsbc','匯豐現金回饋卡','匯豐'],['ubear','玉山 U Bear 卡','U Bear']].map(([id,name,badge])=>({id,name,badge,t:0})),expenses:[],funds:[]});
-let S=fresh(), C={url:'',key:'',auto:true}, tab='add', F={cur:'F',method:'abroad'}, state='', busy=false, again=false, lastErr='', photo='';
+let S=fresh(), C={url:'',key:'',auto:true,animal:'dog'}, tab='add', F={cur:'F',method:'abroad'}, state='', busy=false, again=false, lastErr='', photo='';
 try{S=JSON.parse(localStorage.tabi_data)||S}catch(e){}
 try{C=JSON.parse(localStorage.tabi_cfg)||C}catch(e){}
 const save=()=>{try{localStorage.tabi_data=JSON.stringify(S);localStorage.tabi_cfg=JSON.stringify(C)}catch(e){alert('手機儲存失敗')}};
@@ -59,7 +59,7 @@ async function syncToCloud(){
 }
 const pullFromCloud=async()=>{await syncToCloud();render()};
 async function connect(){
- C={url:$('url').value.trim(),key:$('key').value,auto:$('auto').checked};save();
+ C={...C,url:$('url').value.trim(),key:$('key').value,auto:$('auto').checked};save();
  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(C.url))return alert('網址不對：要是 https://script.google.com/ 開頭、/exec 結尾');
  if(busy)return alert('正在同步中，請稍候再按一次');
  alert('按「確定」開始同步，完成後會再通知您');
@@ -109,21 +109,33 @@ function editExpense(id){const e=S.expenses.find(x=>x.id===id);
 function removeItem(k,id){if(!confirm('確定刪除？'))return;Object.assign(S[k].find(x=>x.id===id),{del:true,t:Date.now()});commit()}
 const del=(k,id)=>`<button class="!py-1 text-xs" onclick="removeItem('${k}','${esc(id)}')">刪除</button>`;
 function list(){return `<section><h2>明細</h2><button class="w-full mb-2" onclick="csv()">匯出 CSV</button>${live(S.expenses).sort((a,b)=>b.t-a.t).map(e=>{const tw=e.inputCurrency!=null&&e.inputCurrency==='TWD';return `<div class="dash py-2 flex justify-between gap-2"><div><b>${esc(e.title)}</b><br><span class="tag">${esc(e.badge||M[e.method])}</span> ${e.method==='abroad'?`<span class="tag">國外刷卡 +${+e.fee}%</span>`:''}<br><small>${esc(e.date)} ${esc(e.payer)}</small></div><div class="text-right"><b class="text-lg">${money(e.inputAmount??e.amountForeign,tw)}</b><br><small>${tw?money(e.amountForeign)+(e.fee?'<br>含費 '+money(e.amountTwd,1):''):money(e.amountTwd,1)}</small><br><button class="!py-1 text-xs mr-1" onclick="editExpense('${esc(e.id)}')">編輯</button>${del('expenses',e.id)}</div></div>`}).join('')||'還沒有紀錄，到「記帳」新增第一筆。'}</section>`}
+function overview(){
+ const ex=live(S.expenses),mem=S.trip.members,cur=S.trip.cur,sm=(a,f)=>a.reduce((t,e)=>t+f(e),0);
+ const row=(l,tw,fo,bar)=>`<div class="dash py-2"><div class="flex justify-between gap-2"><span>${esc(l)}</span><span class="text-right"><b>${money(tw,1)}</b><br><small>${money(fo)}</small></span></div>${bar!=null?`<div class="h-2 rounded mt-1" style="width:${bar}%;background:#2a8c82"></div>`:''}</div>`;
+ const tt=sm(ex,e=>e.amountTwd),tf=sm(ex,e=>e.amountForeign);
+ const cats={};ex.forEach(e=>{const c=cats[e.cat]=cats[e.cat]||[0,0];c[0]+=e.amountTwd;c[1]+=e.amountForeign});
+ const fx=ex.filter(e=>e.method==='fund');
+ const share=m=>[sm(ex,e=>(e.parts.length?e.parts.includes(m):true)?e.amountTwd/(e.parts.length||mem.length):0),sm(ex,e=>(e.parts.length?e.parts.includes(m):true)?e.amountForeign/(e.parts.length||mem.length):0)];
+ return `<section><h2>目前花費總額</h2><p class="text-2xl font-bold">${money(tt,1)}</p><p>${money(tf)}</p><p class="text-xs mt-1">共 ${ex.length} 筆；其中公積金支出 ${money(sm(fx,e=>e.amountTwd),1)} / ${money(sm(fx,e=>e.amountForeign))}</p></section>
+<section><h2>各項目總額</h2>${Object.entries(cats).sort((a,b)=>b[1][0]-a[1][0]).map(([k,v])=>row(k+' '+Math.round(v[0]/tt*100)+'%',v[0],v[1],v[0]/tt*100)).join('')||'還沒有紀錄'}</section>
+<section><h2>每人花費（應分攤）</h2>${mem.map(m=>{const v=share(m);return row(m,v[0],v[1])}).join('')}</section>
+<section><h2>每人先墊付</h2>${mem.map(m=>{const l=ex.filter(e=>e.payer===m);return row(m,sm(l,e=>e.amountTwd),sm(l,e=>e.amountForeign))}).join('')}<p class="text-xs mt-2">公積金支出不算墊付。台幣與${esc(cur)}為各筆記帳時匯率換算後的加總。</p></section>`}
 function sum(){
  const ex=live(S.expenses),b={},add=(p,v)=>b[p]=(b[p]||0)+v;
  ex.filter(e=>e.method!=='fund').forEach(e=>{add(e.payer,e.amountTwd);e.parts.forEach(p=>add(p,-e.amountTwd/e.parts.length))});
- const nm=S.trip.members.length;ex.filter(e=>e.method==='fund'&&e.parts.length&&e.parts.length<nm).forEach(e=>{S.trip.members.forEach(m=>add(m,e.amountTwd/nm));e.parts.forEach(m=>add(m,-e.amountTwd/e.parts.length))});
- live(S.funds).forEach(f=>{add(f.payer,f.twd);f.parts.forEach(p=>add(p,-f.twd/f.parts.length))});
+ const fd=live(S.funds),dF=fd.reduce((t,f)=>t+f.foreign,0),dT=fd.reduce((t,f)=>t+f.twd,0),cost=dF?dT/dF:0;
+ if(cost)ex.filter(e=>e.method==='fund').forEach(e=>{const v=e.amountForeign*cost,sh=e.parts.length?e.parts:S.trip.members;fd.forEach(f=>add(f.payer,v*f.foreign/dF));sh.forEach(m=>add(m,-v/sh.length))});
  const who=s=>Object.entries(b).map(([p,v])=>[p,v*s]).filter(x=>x[1]>.5),debt=who(-1),cred=who(1),pay=[];
  let i=0,j=0;while(debt[i]&&cred[j]){const v=Math.min(debt[i][1],cred[j][1]);pay.push(`${esc(debt[i][0])} 付給 ${esc(cred[j][0])} <b>${money(v,1)}</b>`);if((debt[i][1]-=v)<.5)i++;if((cred[j][1]-=v)<.5)j++}
  const total=ex.reduce((s,e)=>s+e.amountTwd,0),cat={};ex.forEach(e=>cat[e.cat]=(cat[e.cat]||0)+e.amountTwd);
  return `<section><h2>總支出 ${money(total,1)}</h2>${Object.entries(cat).map(([k,v])=>`<div>${esc(k)} ${Math.round(v/total*100)}%<div class="h-2 bg-teal-600 rounded mb-2" style="width:${v/total*100}%"></div></div>`).join('')}</section>
 <section><h2>結算</h2>${pay.map(x=>`<p>${x}</p>`).join('')||'目前不用互相付款'}</section>
-<section><h2>公積金餘額 ${money(balance())}</h2>誰存入<select id="fp">${opts(S.trip.members.map(x=>[x,x]))}</select><input id="ff" type="number" placeholder="存入外幣金額"><input id="ft" type="number" placeholder="實際台幣成本（可留空）"><p>分攤的人</p>${S.trip.members.map((x,i)=>`<label class="inline-block mr-4 mb-3"><input type="checkbox" class="!w-auto mr-1" name="fpart" checked>${esc(x)}</label>`).join('')}<button class="main w-full" onclick="deposit()">存入公積金</button>${live(S.funds).map(f=>`<p class="mt-2">${esc(f.payer)} ${money(f.foreign)}（${money(f.twd,1)}）<br><small>分攤：${f.parts.map(esc).join('、')}</small> ${del('funds',f.id)}</p>`).join('')}</section>`}
-function deposit(){const v=+$('ff').value;if(!(v>0))return alert('請輸入金額');const parts=S.trip.members.filter((m,i)=>document.getElementsByName('fpart')[i].checked);if(!parts.length)return alert('請至少選一位分攤的人');S.funds.push({id:uid(),t:Date.now(),payer:$('fp').value,foreign:v,twd:+$('ft').value||v*S.trip.rate,parts});commit()}
+<section><h2>公積金餘額 ${money(balance())}</h2><p class="text-sm mb-2">已存入 ${money(dF)}、已花 ${money(dF-balance())}。結算只計算<b>已花掉</b>的部分；剩餘約 ${money(balance()*cost,1)} 最後再處理。</p>誰存入<select id="fp">${opts(S.trip.members.map(x=>[x,x]))}</select><input id="ff" type="number" placeholder="存入外幣金額"><input id="ft" type="number" placeholder="實際台幣成本（可留空）"><button class="main w-full" onclick="deposit()">存入公積金</button>${live(S.funds).map(f=>`<p class="mt-2">${esc(f.payer)} ${money(f.foreign)}（${money(f.twd,1)}） ${del('funds',f.id)}</p>`).join('')}</section>`}
+function deposit(){const v=+$('ff').value;if(!(v>0))return alert('請輸入金額');S.funds.push({id:uid(),t:Date.now(),payer:$('fp').value,foreign:v,twd:+$('ft').value||v*S.trip.rate,parts:[...S.trip.members]});commit()}
 function settings(){const t=S.trip;return `<section><h2>旅程</h2>外幣代碼<input id="cur" value="${esc(t.cur)}">匯率（1 外幣 = ? 台幣）<input id="rate" type="number" step="any" value="${t.rate}"><button class="w-full mb-1" onclick="getRate()">🔄 取得今日匯率</button><p id="rinfo" class="text-xs mb-2"></p>國外手續費 %<input id="fee" type="number" step="any" value="${t.fee}">成員（用逗號分隔）<input id="mem" value="${esc(t.members.join(','))}"><button class="main w-full" onclick="saveTrip()">儲存旅程設定</button></section>
 <section><h2>信用卡</h2>${live(S.cards).map(c=>`<p class="mb-2">${esc(c.name)} <span class="tag">${esc(c.badge)}</span> ${del('cards',c.id)}</p>`).join('')}<input id="cn" placeholder="卡片名稱"><input id="cb" placeholder="徽章簡稱"><button onclick="if($('cn').value){S.cards.push({id:uid(),t:Date.now(),name:$('cn').value,badge:$('cb').value||$('cn').value});commit()}">新增卡片</button></section>
 <section><h2>Google 試算表同步</h2><input id="url" placeholder="網頁應用程式網址 (/exec)" value="${esc(C.url)}"><input id="key" type="password" placeholder="同步密碼" value="${esc(C.key)}"><label><input id="auto" type="checkbox" class="!w-auto mr-2" ${C.auto?'checked':''}>開啟 APP 時自動同步最新資料</label><button class="main w-full my-2" onclick="connect()">儲存並同步</button></section>
+<section><h2>APP 圖案</h2><div class="two">${Object.entries(ANL).map(([k,v])=>`<button class="${(C.animal||'dog')===k?'on':''}" onclick="setAnimal('${k}')">${v}</button>`).join('')}</div></section>
 <section><details><summary>📱 安裝到手機桌面教學</summary><p class="mt-2">iOS：用 Safari 開啟，點「分享 → 加入主畫面」。</p><p>Android：用 Chrome 開啟，點「選單 → 安裝應用程式／加到主畫面」。</p></details></section>`}
 async function getRate(){
  const cur=$('cur').value.trim().toUpperCase(),info=$('rinfo');
@@ -144,10 +156,20 @@ function saveTrip(){const cur=$('cur').value.trim().toUpperCase(),rate=+$('rate'
  S.trip={t:Date.now(),cur,rate,fee:Math.max(0,+$('fee').value),members};commit()}
 function csv(){const rows=[['日期','項目','分類','外幣','外幣金額','台幣金額','付款方式','信用卡','付款人','分攤者','原始記帳幣別','原始記帳金額'],...live(S.expenses).map(e=>[e.date,e.title,e.cat,S.trip.cur,e.amountForeign,e.amountTwd,M[e.method],e.card,e.payer,e.parts.join('/'),e.inputCurrency||S.trip.cur,e.inputAmount??e.amountForeign])];
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replace(/^[=+@]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\n')],{type:'text/csv'}));a.download='tabisplit.csv';a.click()}
-const T={add:['✏️ 記帳',add],list:['📒 明細',list],sum:['🧮 結算',sum],set:['⚙️ 設定',settings]};
+const T={add:['✏️ 記帳',add],list:['📒 明細',list],ov:['📊 總覽',overview],sum:['🧮 結算',sum],set:['⚙️ 設定',settings]};
 function render(){$('app').innerHTML=T[tab][1]();$('nav').innerHTML=Object.entries(T).map(([k,v])=>`<button class="${k===tab?'on':''}" onclick="tab='${k}';render()">${v[0]}</button>`).join('');if(tab==='add')preview();status(state)}
+const AN={
+dog:`<path d="M15 20C5 22 5 42 12 46c6 1 9-7 8-15z" fill="#b98a63"/><path d="M49 20c10 2 10 22 3 26-6 1-9-7-8-15z" fill="#b98a63"/><ellipse cx="32" cy="34" rx="18" ry="16"/><circle cx="25" cy="33" r="2" fill="#3b3a36"/><circle cx="39" cy="33" r="2" fill="#3b3a36"/><ellipse cx="32" cy="38" rx="3" ry="2.2" fill="#3b3a36"/><path d="M32 40v2.5M28.5 44c2 2 5 2 7 0" fill="none"/>`,
+cat:`<path d="M15 26L16 6l15 11zM49 26L48 6 33 17z" fill="#f4c27a"/><ellipse cx="32" cy="36" rx="19" ry="16" fill="#f4c27a"/><circle cx="25" cy="33" r="2" fill="#3b3a36"/><circle cx="39" cy="33" r="2" fill="#3b3a36"/><ellipse cx="32" cy="38" rx="3" ry="2.2" fill="#3b3a36"/><path d="M32 40v2.5M28.5 44c2 2 5 2 7 0" fill="none"/><path d="M14 36l-8-2M14 40l-8 2M50 36l8-2M50 40l8 2" fill="none"/>`,
+bunny:`<ellipse cx="23" cy="15" rx="6" ry="14"/><ellipse cx="41" cy="15" rx="6" ry="14"/><ellipse cx="23" cy="16" rx="2.5" ry="9" fill="#f4b8b0" stroke="none"/><ellipse cx="41" cy="16" rx="2.5" ry="9" fill="#f4b8b0" stroke="none"/><ellipse cx="32" cy="38" rx="18" ry="15"/><circle cx="25" cy="33" r="2" fill="#3b3a36"/><circle cx="39" cy="33" r="2" fill="#3b3a36"/><ellipse cx="32" cy="38" rx="3" ry="2.2" fill="#3b3a36"/><path d="M32 40v2.5M28.5 44c2 2 5 2 7 0" fill="none"/>`,
+bear:`<circle cx="16" cy="21" r="8" fill="#b98a63"/><circle cx="48" cy="21" r="8" fill="#b98a63"/><circle cx="32" cy="35" r="19" fill="#b98a63"/><ellipse cx="32" cy="41" rx="9" ry="7" fill="#fffdf6"/><circle cx="25" cy="33" r="2" fill="#3b3a36"/><circle cx="39" cy="33" r="2" fill="#3b3a36"/><ellipse cx="32" cy="38" rx="3" ry="2.2" fill="#3b3a36"/><path d="M32 40v2.5M28.5 44c2 2 5 2 7 0" fill="none"/>`};
+const ANL={dog:'🐶 小狗',cat:'🐱 貓咪',bunny:'🐰 兔兔',bear:'🐻 小熊'};
+const animalSvg=(a,sz,bg)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${sz}" height="${sz}" viewBox="0 0 64 64">${bg?'<rect width="64" height="64" fill="#2a8c82"/>':''}<g ${bg?'transform="translate(7 7) scale(.78)"':''} fill="#fffdf6" stroke="#3b3a36" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${AN[a]||AN.dog}<path d="M20 50c8 5 16 5 24 0l2 6c-9 5-19 5-28 0z" fill="#e8836b"/></g></svg>`;
+const setLogo=()=>$('logo').innerHTML=animalSvg(C.animal,62);
+function setAnimal(a){C.animal=a;save();setLogo();pwa();render();alert('已更換！主畫面的圖示要先刪除再重新「加到主畫面」才會改變。')}
 function pwa(){
- const svg='<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="#0f766e"/><text x="256" y="340" font-size="240" text-anchor="middle" fill="#fffdf8">旅</text></svg>';
+ document.querySelectorAll('link[rel=manifest],link[rel=apple-touch-icon]').forEach(x=>x.remove());
+ const svg=animalSvg(C.animal,512,1);
  const img=new Image();img.onload=()=>{
   const icon=s=>{const c=document.createElement('canvas');c.width=c.height=s;c.getContext('2d').drawImage(img,0,0,s,s);return c.toDataURL()};
   const link=(rel,href)=>document.head.append(Object.assign(document.createElement('link'),{rel,href}));
@@ -156,6 +178,6 @@ function pwa(){
   link('manifest','data:application/manifest+json,'+encodeURIComponent(JSON.stringify({name:'TabiSplit',short_name:'TabiSplit',start_url:url,scope:new URL('./',url).href,display:'standalone',background_color:'#f7f3ea',theme_color:'#0f766e',icons:[192,512].map(s=>({src:icon(s),sizes:s+'x'+s,type:'image/png'}))})));
  };img.src='data:image/svg+xml,'+encodeURIComponent(svg);
 }
-render();pwa();if(C.auto)pullFromCloud();
+setLogo();render();pwa();if(C.auto)pullFromCloud();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&C.auto)syncToCloud()});
 </script></body></html>
