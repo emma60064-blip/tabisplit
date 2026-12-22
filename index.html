@@ -89,11 +89,35 @@ ${photo?`<img src="${photo}" class="max-h-64 mx-auto mb-2" alt="收據"><button 
 <select onchange="F.cat=this.value">${opts(['餐飲','交通','購物','住宿','門票','其他'].map(x=>[x,x]),F.cat)}</select>
 <div class="two">${btns('cur',{F:(FLAG[S.trip.cur]||'💱')+' 外幣 '+esc(S.trip.cur),T:'🇹🇼 台幣 TWD'})}</div>
 ${inp('amount','金額','type="number" inputmode="decimal" min="0"')}<p id="pv" class="mb-3" style="color:var(--teal)"></p>
+<details class="mb-3" ${(F.items||[]).length?'open':''}><summary>🧾 品項明細（${(F.items||[]).length}）</summary>${(F.items||[]).map((it,i)=>`<div class="flex gap-1 mt-2"><input value="${esc(it.n)}" placeholder="品名" oninput="F.items[${i}].n=this.value" style="flex:2"><input type="number" inputmode="decimal" value="${+it.p||''}" placeholder="價格" oninput="F.items[${i}].p=+this.value;chk()" style="flex:1"><button class="!py-1 mb-2" onclick="F.items.splice(${i},1);render()">✕</button></div>`).join('')}<button class="w-full mt-1" onclick="(F.items=F.items||[]).push({n:'',o:'',p:0});render()">＋ 新增品項</button><p id="isum" class="text-xs mt-1">${sumText()}</p></details>
 <div class="two">${btns('method',M)}</div>
 ${F.method!=='fund'?`誰先付款<select onchange="F.payer=this.value">${opts(p.map(x=>[x,x]),F.payer)}</select>`:''}
 ${['home','abroad'].includes(F.method)?`信用卡<select onchange="F.card=this.value">${opts(cards.map(c=>[c.id,c.name]),F.card)}</select>`:''}
 ${'<p>分攤的人</p>'+p.map((x,i)=>`<label class="inline-block mr-4 mb-3"><input type="checkbox" class="!w-auto mr-1" name="part" value="${i}" ${(F.skip||[]).includes(x)?'':'checked'} onchange="F.skip=S.trip.members.filter((m,i)=>!document.getElementsByName('part')[i].checked)">${esc(x)}</label>`).join('')}
 <button class="main w-full" onclick="addExpense()">${F.editId?'更新這筆':'儲存這筆'}</button></section>`}
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('tabi',1);r.onupgradeneeded=()=>r.result.createObjectStore('ph');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const idbPut=async(k,v)=>{const d=await idb();return new Promise((ok,no)=>{const t=d.transaction('ph','readwrite');t.objectStore('ph').put(v,k);t.oncomplete=ok;t.onerror=no})};
+const idbGet=async k=>{const d=await idb();return new Promise((ok,no)=>{const q=d.transaction('ph').objectStore('ph').get(k);q.onsuccess=()=>ok(q.result);q.onerror=no})};
+const idbDel=async k=>{try{const d=await idb();d.transaction('ph','readwrite').objectStore('ph').delete(k)}catch(e){}};
+async function savePhoto(id,f){try{const b=await createImageBitmap(f),k=Math.min(1,1200/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);await idbPut(id,await new Promise(r=>c.toBlob(r,'image/jpeg',.7)))}catch(e){alert('照片儲存失敗，但帳目已記錄')}}
+async function showPhoto(id){let b;try{b=await idbGet(id)}catch(e){}
+ if(!b)return alert('這張照片只存在拍照的那支手機，這裡找不到。');
+ const d=document.createElement('div'),u=URL.createObjectURL(b);d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:99;display:flex;align-items:center;justify-content:center;padding:12px';
+ d.innerHTML=`<img src="${u}" style="max-width:100%;max-height:100%">`;d.onclick=()=>{URL.revokeObjectURL(u);d.remove()};document.body.append(d)}
+const SKIP=/小計|合計|合计|総計|お会計|お買上|お預|お釣|釣銭|税|消費|対象|現金|カード|点数|個数|TEL|電話|領収|レジ|No\.|ポイント|割引|値引|TOTAL|Total|CHANGE|Cash|Tax|Subtotal/i;
+function parseItems(L){const out=[];
+ for(const l of L){if(SKIP.test(l))continue;
+  const m=l.match(/^(.{2,40}?)\s*[¥￥]?\s*(\d{1,3}(?:,\d{3})+|\d{2,6})\s*(?:円|[*※軽)]*)?$/);
+  if(m){const nm=m[1].replace(/[\s.…・\-]+$/,''),pr=+m[2].replace(/,/g,'');if(nm.length>=2&&!/^[\d\s\/:.\-]+$/.test(nm)&&pr>=10)out.push({n:nm,o:nm,p:pr})}}
+ return out.slice(0,40)}
+async function tr(t,src){try{const j=await(await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t)+'&langpair='+src+'|zh-TW')).json(),r=j.responseData&&j.responseData.translatedText;return j.responseStatus==200&&r&&!/MYMEMORY|QUERY LENGTH/i.test(r)?r:t}catch(e){return t}}
+async function translateItems(){const its=F.items||[];if(!its.length)return;
+ for(let i=0;i<its.length;i++){const it=its[i];setOS(`翻譯品項中 ${i+1}/${its.length}…`);
+  const src=(S.trip.cur==='JPY'||/[\u3040-\u30ff]/.test(it.o))?'ja':(/[a-z]/i.test(it.o)?'en':'');
+  if(src&&it.n===it.o)it.n=await tr(it.o,src)}
+ OS=`已列出 ${its.length} 個品項（機器翻譯，請核對品名與價格）`;render()}
+const sumText=()=>{const t=(F.items||[]).reduce((a,i)=>a+(+i.p||0),0);return t?`品項合計 ${n(t)}${F.amount?`，與金額差 ${n((+F.amount||0)-t)}（稅或折扣）`:''}`:''};
+const chk=()=>{const e=$('isum');if(e)e.textContent=sumText()};
 function pickPhoto(i){const f=i.files[0];if(!f)return;PF=f;photo=URL.createObjectURL(f);OS='';render()}
 const setOS=t=>{OS=t;const e=$('ocrst');if(e)e.textContent=t};
 async function ocr(){
@@ -117,8 +141,9 @@ function readReceipt(t){
  if(!F.title)F.title=title;
  if(amt)F.amount=amt;
  if(/[¥￥円]/.test(t)&&S.trip.cur==='JPY')F.cur='F';else if(/NT\$|TWD|元/.test(t))F.cur='T';
+ const its=parseItems(L);if(its.length)F.items=its;
  OS=amt?`已填入「${F.title}」${amt}，辨識可能有誤，請核對後再儲存`:'找不到金額，請手動輸入';
- render();
+ render();translateItems();
 }
 function addExpense(){
  const c=calc();if(!(c.inputAmount>0))return alert('請輸入大於 0 的金額');
@@ -127,22 +152,23 @@ function addExpense(){
  if(!parts.length)return alert('請至少選一位分攤的人');
  if(['home','abroad'].includes(F.method)&&!card)return alert('請先新增信用卡');
  if(fund&&c.amountForeign>balance()&&!confirm('公積金餘額不足，仍要記錄嗎？'))return;
- const old=S.expenses.find(x=>x.id===F.editId),rec={id:old?old.id:uid(),t:Date.now(),date:F.date||today(),title:F.title||'未命名',cat:F.cat||'餐飲',...c,rate:rt(),method:F.method,badge:card?card.badge:'',card:card?card.name:'',fee:F.method==='abroad'?fp():0,payer:fund?'':F.payer,parts};
+ const pf=PF,old=S.expenses.find(x=>x.id===F.editId),rec={items:(F.items||[]).filter(i=>i.n||i.p).map(i=>({n:i.n,o:i.o||i.n,p:+i.p||0})),hasPhoto:!!pf||!!(S.expenses.find(x=>x.id===F.editId)||{}).hasPhoto,id:old?old.id:uid(),t:Date.now(),date:F.date||today(),title:F.title||'未命名',cat:F.cat||'餐飲',...c,rate:rt(),method:F.method,badge:card?card.badge:'',card:card?card.name:'',fee:F.method==='abroad'?fp():0,payer:fund?'':F.payer,parts};
  old?Object.assign(old,rec):S.expenses.push(rec);
+ if(pf)savePhoto(rec.id,pf);
  F={cur:F.cur,method:F.method,payer:F.payer,card:F.card,cat:F.cat,date:F.date};photo='';PF=null;OS='';tab='list';commit()
 }
 const balance=()=>live(S.funds).reduce((s,f)=>s+f.foreign,0)-live(S.expenses).filter(e=>e.method==='fund').reduce((s,e)=>s+e.amountForeign,0);
 function editExpense(id){const e=S.expenses.find(x=>x.id===id);
- F={editId:id,date:e.date,title:e.title,cat:e.cat,cur:e.inputCurrency==='TWD'?'T':'F',amount:e.inputAmount??e.amountForeign,method:e.method,payer:e.payer||S.trip.members[0],card:(S.cards.find(c=>c.name===e.card)||{}).id,skip:e.parts.length?S.trip.members.filter(m=>!e.parts.includes(m)):[],rate:e.rate,feeP:e.method==='abroad'?e.fee:undefined};
+ F={editId:id,items:(e.items||[]).map(x=>({...x})),date:e.date,title:e.title,cat:e.cat,cur:e.inputCurrency==='TWD'?'T':'F',amount:e.inputAmount??e.amountForeign,method:e.method,payer:e.payer||S.trip.members[0],card:(S.cards.find(c=>c.name===e.card)||{}).id,skip:e.parts.length?S.trip.members.filter(m=>!e.parts.includes(m)):[],rate:e.rate,feeP:e.method==='abroad'?e.fee:undefined};
  tab='add';render();scrollTo(0,0)}
-function removeItem(k,id){if(!confirm('確定刪除？'))return;Object.assign(S[k].find(x=>x.id===id),{del:true,t:Date.now()});commit()}
+function removeItem(k,id){if(!confirm('確定刪除？'))return;if(k==='expenses')idbDel(id);Object.assign(S[k].find(x=>x.id===id),{del:true,t:Date.now()});commit()}
 const del=(k,id)=>`<button class="!py-1 text-xs" onclick="removeItem('${k}','${esc(id)}')">刪除</button>`;
 function list(){
  const all=live(S.expenses).sort((a,b)=>b.date.localeCompare(a.date)||b.t-a.t),days=[...new Set(all.map(e=>e.date))];
  if(!days.includes(LD))LD='';
  const shown=LD?all.filter(e=>e.date===LD):all;let prev='';
  const head=d=>{const l=all.filter(e=>e.date===d);return `<div class="font-bold mt-3">📅 ${esc(d)}　<small>當日 ${money(l.reduce((t,e)=>t+e.amountTwd,0),1)} / ${money(l.reduce((t,e)=>t+e.amountForeign,0))}</small></div>`};
- return `<section><h2>明細</h2><select onchange="LD=this.value;render()"><option value="">全部日期</option>${days.map(d=>`<option value="${esc(d)}" ${d===LD?'selected':''}>${esc(d)}</option>`).join('')}</select><button class="w-full mb-2" onclick="csv()">匯出 CSV</button>${shown.map(e=>{const hd=e.date!==prev?(prev=e.date,head(e.date)):'';const tw=e.inputCurrency!=null&&e.inputCurrency==='TWD';return hd+`<div class="dash py-2 flex justify-between gap-2"><div><b>${esc(e.title)}</b><br><span class="tag">${esc(e.badge||M[e.method])}</span> ${e.method==='abroad'?`<span class="tag">國外刷卡 +${+e.fee}%</span>`:''}<br><small>${esc(e.date)} ${esc(e.payer)}</small></div><div class="text-right"><b class="text-lg">${money(e.inputAmount??e.amountForeign,tw)}</b><br><small>${tw?money(e.amountForeign)+(e.fee?'<br>含費 '+money(e.amountTwd,1):''):money(e.amountTwd,1)}</small><br><button class="!py-1 text-xs mr-1" onclick="editExpense('${esc(e.id)}')">編輯</button>${del('expenses',e.id)}</div></div>`}).join('')||'還沒有紀錄，到「記帳」新增第一筆。'}</section>`}
+ return `<section><h2>明細</h2><select onchange="LD=this.value;render()"><option value="">全部日期</option>${days.map(d=>`<option value="${esc(d)}" ${d===LD?'selected':''}>${esc(d)}</option>`).join('')}</select><button class="w-full mb-2" onclick="csv()">匯出 CSV</button>${shown.map(e=>{const hd=e.date!==prev?(prev=e.date,head(e.date)):'';const tw=e.inputCurrency!=null&&e.inputCurrency==='TWD';return hd+`<div class="dash py-2 flex justify-between gap-2"><div><b>${esc(e.title)}</b><br><span class="tag">${esc(e.badge||M[e.method])}</span> ${e.method==='abroad'?`<span class="tag">國外刷卡 +${+e.fee}%</span>`:''}<br><small>${esc(e.date)} ${esc(e.payer)}</small>${(e.items||[]).length?`<div class="text-xs mt-1">${e.items.map(i=>`• ${esc(i.n)} ${n(i.p)}`).join('<br>')}</div>`:''}</div><div class="text-right"><b class="text-lg">${money(e.inputAmount??e.amountForeign,tw)}</b><br><small>${tw?money(e.amountForeign)+(e.fee?'<br>含費 '+money(e.amountTwd,1):''):money(e.amountTwd,1)}</small><br>${e.hasPhoto?`<button class="!py-1 text-xs mr-1" onclick="showPhoto('${esc(e.id)}')">📷</button>`:''}<button class="!py-1 text-xs mr-1" onclick="editExpense('${esc(e.id)}')">編輯</button>${del('expenses',e.id)}</div></div>`}).join('')||'還沒有紀錄，到「記帳」新增第一筆。'}</section>`}
 function overview(){
  const ex=live(S.expenses),mem=S.trip.members,cur=S.trip.cur,sm=(a,f)=>a.reduce((t,e)=>t+f(e),0);
  const row=(l,tw,fo,bar)=>`<div class="dash py-2"><div class="flex justify-between gap-2"><span>${esc(l)}</span><span class="text-right"><b>${money(tw,1)}</b><br><small>${money(fo)}</small></span></div>${bar!=null?`<div class="h-2 rounded mt-1" style="width:${bar}%;background:var(--teal)"></div>`:''}</div>`;
@@ -190,7 +216,7 @@ function saveTrip(){const cur=$('cur').value.trim().toUpperCase(),rate=+$('rate'
  if(!cur||cur==='TWD'||!(rate>0)||!members.length)return alert('請檢查外幣代碼、匯率與成員');
  if(cur!==S.trip.cur&&live(S.expenses).length+live(S.funds).length)return alert('已有紀錄，不能更換外幣');
  S.trip={t:Date.now(),cur,rate,fee:Math.max(0,+$('fee').value),members};commit()}
-function csv(){const rows=[['日期','項目','分類','外幣','外幣金額','台幣金額','付款方式','信用卡','付款人','分攤者','原始記帳幣別','原始記帳金額'],...live(S.expenses).map(e=>[e.date,e.title,e.cat,S.trip.cur,e.amountForeign,e.amountTwd,M[e.method],e.card,e.payer,e.parts.join('/'),e.inputCurrency||S.trip.cur,e.inputAmount??e.amountForeign])];
+function csv(){const rows=[['日期','項目','分類','外幣','外幣金額','台幣金額','付款方式','信用卡','付款人','分攤者','原始記帳幣別','原始記帳金額','品項'],...live(S.expenses).map(e=>[e.date,e.title,e.cat,S.trip.cur,e.amountForeign,e.amountTwd,M[e.method],e.card,e.payer,e.parts.join('/'),e.inputCurrency||S.trip.cur,e.inputAmount??e.amountForeign,(e.items||[]).map(i=>i.n+' '+i.p).join('；')])];
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replace(/^[=+@]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\n')],{type:'text/csv'}));a.download='tabisplit.csv';a.click()}
 const T={add:['✏️ 記帳',add],list:['📒 明細',list],ov:['📊 總覽',overview],sum:['🧮 結算',sum],set:['⚙️ 設定',settings]};
 function render(){$('app').innerHTML=T[tab][1]();$('nav').innerHTML=Object.entries(T).map(([k,v])=>`<button class="${k===tab?'on':''}" onclick="tab='${k}';render()">${v[0]}</button>`).join('');if(tab==='add')preview();status(state)}
